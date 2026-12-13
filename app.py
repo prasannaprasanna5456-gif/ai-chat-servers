@@ -10,12 +10,14 @@ HTML_PAGE = """
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI Chat</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <style>
     body { font-family: Arial, sans-serif; max-width: 600px; margin: 30px auto; padding: 15px; background: #111; color: #fff; }
     #chat { border: 1px solid #333; padding: 12px; height: 350px; overflow-y: auto; margin-bottom: 12px; border-radius: 8px; background: #1c1c1c; }
     .msg { margin: 8px 0; padding: 8px 12px; border-radius: 8px; }
     .user { background: #2563eb; text-align: right; }
     .bot { background: #27272a; }
+    .bot p { margin: 4px 0; }
     .row { display: flex; gap: 8px; }
     input { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #444; background: #222; color: #fff; }
     button { padding: 10px 16px; border-radius: 6px; border: none; background: #16a34a; color: #fff; cursor: pointer; }
@@ -46,8 +48,9 @@ HTML_PAGE = """
         body: JSON.stringify({ message: text })
       });
       const data = await res.json();
-      const reply = data.reply || data.error || "No response";
-      chat.innerHTML += `<div class="msg bot"><b>AI:</b> ${reply}</div>`;
+      const rawReply = data.reply || data.error || "No response";
+      const formattedReply = data.reply ? marked.parse(rawReply) : rawReply;
+      chat.innerHTML += `<div class="msg bot"><b>AI:</b> ${formattedReply}</div>`;
       chat.scrollTop = chat.scrollHeight;
     }
   </script>
