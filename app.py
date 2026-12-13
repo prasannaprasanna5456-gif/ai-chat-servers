@@ -1,7 +1,6 @@
 import os
 import base64
-from io import BytesIO
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, Response
 from google import genai
 
 app = Flask(__name__)
@@ -16,31 +15,30 @@ def home():
 @app.route("/chat", methods=["POST"])
 def chat():
     data = request.get_json(silent=True) or {}
-    msg = data.get("message") or data.get("prompt") or ""
+    msg = data.get("message") or data.get("prompt") or request.get_data(as_text=True) or ""
     if not msg.strip():
-        return jsonify({"error": "Empty message"}), 400
+        return "Empty message", 400
 
     res = client.models.generate_content(
         model="gemini-2.5-flash",
-        contents=msg,
+        contents=msg.strip(),
     )
-    return jsonify({"reply": res.text or ""})
+    return res.text or "No reply"
 
 
 @app.route("/generate-image", methods=["POST"])
 def generate_image():
     data = request.get_json(silent=True) or {}
-    prompt = data.get("prompt") or data.get("message") or ""
+    prompt = data.get("prompt") or data.get("message") or request.get_data(as_text=True) or ""
     if not prompt.strip():
-        return jsonify({"error": "Empty prompt"}), 400
+        return "Empty prompt", 400
 
     result = client.models.generate_images(
         model="imagen-3.0-generate-002",
-        prompt=prompt,
+        prompt=prompt.strip(),
     )
     img_bytes = result.generated_images[0].image.image_bytes
-    b64 = base64.b64encode(img_bytes).decode("utf-8")
-    return jsonify({"image_base64": b64})
+    return Response(img_bytes, mimetype="image/png")
 
 
 if __name__ == "__main__":
