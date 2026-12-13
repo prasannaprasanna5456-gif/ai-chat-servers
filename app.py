@@ -1,24 +1,48 @@
-
 import os
 import base64
-from flask import Flask, request, jsonify, render_template_string
+from io import BytesIO
+from flask import Flask, request, jsonify
 from google import genai
 
 app = Flask(__name__)
+client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
-HTML_PAGE = """
-<!DOCTYPE html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Chat</title>
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <style>
-    body { font-family: Arial, sans-serif; max-width: 600px; margin: 30px auto; padding: 15px; background: #111; color: #fff; }
-    #chat { border: 1px solid #333; padding: 12px; height: 350px; overflow-y: auto; margin-bottom: 12px; border-radius: 8px; background: #1c1c1c; }
-    .msg { margin: 8px 0; padding: 8px 12px; border-radius: 8px; }
-    .user { background: #2563eb; text-align: right; }
-    .bot { background: #27272a; }
-    .bot p { margin: 4px 0; }
-    .row { display: flex; gap: 8px; }
-    input { flex: 1; padding: 10px; border-radius: 6px;
+
+@app.route("/")
+def home():
+    return "NOVARA backend is running"
+
+
+@app.route("/chat", methods=["POST"])
+def chat():
+    data = request.get_json(silent=True) or {}
+    msg = data.get("message") or data.get("prompt") or ""
+    if not msg.strip():
+        return jsonify({"error": "Empty message"}), 400
+
+    res = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=msg,
+    )
+    return jsonify({"reply": res.text or ""})
+
+
+@app.route("/generate-image", methods=["POST"])
+def generate_image():
+    data = request.get_json(silent=True) or {}
+    prompt = data.get("prompt") or data.get("message") or ""
+    if not prompt.strip():
+        return jsonify({"error": "Empty prompt"}), 400
+
+    result = client.models.generate_images(
+        model="imagen-3.0-generate-002",
+        prompt=prompt,
+    )
+    img_bytes = result.generated_images[0].image.image_bytes
+    b64 = base64.b64encode(img_bytes).decode("utf-8")
+    return jsonify({"image_base64": b64})
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
